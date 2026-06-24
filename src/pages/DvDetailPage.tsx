@@ -14,11 +14,23 @@ import {
   Center,
   Loader,
   ThemeIcon,
+  Modal,
+  Checkbox,
+  Alert,
+  Timeline,
 } from '@mantine/core'
-import { IconCheck, IconX } from '@tabler/icons-react'
+import { IconCheck, IconX, IconAlertTriangle } from '@tabler/icons-react'
 import { dvApi, ApiError } from '../lib/api'
-import type { DvDetailView, DvTransition, ExpenseClass } from '../types/api'
-import { getAvailableTransitions, STATUS_LABELS, STATUS_COLOR } from '../lib/transitions'
+import type { DvDetailView, DvTransition, ExpenseClass, DvWorkflowStatus } from '../types/api'
+import {
+  getAvailableTransitions,
+  STATUS_LABELS,
+  STATUS_COLOR,
+  DV_STATUS_PATH,
+  STATUS_GUIDANCE,
+  confirmSpecFor,
+  type ConfirmSpec,
+} from '../lib/transitions'
 import { useSession } from '../context/SessionContext'
 import { ErrorBanner } from '../components/ErrorBanner'
 
@@ -60,6 +72,156 @@ function CertRow({ label, done }: { label: string; done: boolean }) {
   )
 }
 
+// ── Status banner: a stage strip + the current actor + a one-line "what's next" ─
+function StatusBanner({ status }: { status: DvWorkflowStatus }) {
+  const guidance = STATUS_GUIDANCE[status]
+  const offPath = !DV_STATUS_PATH.includes(status) // Rejected
+  const currentIdx = DV_STATUS_PATH.indexOf(status)
+
+  return (
+    <Paper withBorder shadow="xs" p="md" bg="var(--mantine-color-gray-0)">
+      {!offPath && (
+        <Group gap={6} wrap="wrap" mb="sm">
+          {DV_STATUS_PATH.map((s, i) => {
+            const done = i < currentIdx
+            const current = i === currentIdx
+            return (
+              <Badge
+                key={s}
+                size="sm"
+                radius="sm"
+                variant={current ? 'filled' : done ? 'light' : 'outline'}
+                color={current ? STATUS_COLOR[s] : done ? 'teal' : 'gray'}
+              >
+                {STATUS_LABELS[s]}
+              </Badge>
+            )
+          })}
+        </Group>
+      )}
+      <Group justify="space-between" align="baseline" wrap="wrap" gap="xs">
+        <Text size="sm">{guidance.headline}</Text>
+        {guidance.actor !== '—' && (
+          <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
+            Now with: {guidance.actor}
+          </Text>
+        )}
+      </Group>
+    </Paper>
+  )
+}
+
+// ── Approval & audit trail timeline ────────────────────────────────────────────
+function ApprovalTimeline({ dv }: { dv: DvDetailView }) {
+  const reached = (s: DvWorkflowStatus) =>
+    DV_STATUS_PATH.indexOf(dv.status) >= DV_STATUS_PATH.indexOf(s)
+
+  const steps = [
+    { label: 'Encoded', by: dv.encoder, done: true },
+    { label: 'Approved (Accounting)', by: dv.approvedBy ?? undefined, done: !!dv.approvedBy },
+    {
+      label: 'Approved for Payment',
+      by: dv.approvedForPaymentBy ?? undefined,
+      done: !!dv.approvedForPaymentBy,
+    },
+    { label: 'Posted to GL', by: undefined, done: reached('Posted') },
+    { label: 'Released', by: undefined, done: reached('Released') },
+  ]
+
+  const activeIndex = steps.reduce((acc, s, i) => (s.done ? i : acc), 0)
+
+  return (
+    <Timeline active={activeIndex} bulletSize={22} lineWidth={2} color="teal">
+      {steps.map((s) => (
+        <Timeline.Item
+          key={s.label}
+          title={
+            <Text size="sm" fw={600} c={s.done ? undefined : 'dimmed'}>
+              {s.label}
+            </Text>
+          }
+          bullet={s.done ? <IconCheck size={12} /> : undefined}
+        >
+          {s.by ? (
+            <Text size="xs" c="dimmed">
+              {s.by}
+            </Text>
+          ) : (
+            <Text size="xs" c="dimmed">
+              {s.done ? '—' : 'Pending'}
+            </Text>
+          )}
+        </Timeline.Item>
+      ))}
+    </Timeline>
+  )
+}
+
+// ── Confirmation modal (hard ack for Post, light confirm otherwise) ─────────────
+function ConfirmModal({
+  spec,
+  loading,
+  onConfirm,
+  onCancel,
+}: {
+  spec: ConfirmSpec | null
+  loading: boolean
+  onConfirm: () => void
+  onCancel: () => void
+}) {
+  const [acked, setAcked] = useState(false)
+  const isHard = spec?.kind === 'hard'
+  const canConfirm = !isHard || acked
+
+  return (
+    <Modal
+      opened={!!spec}
+      onClose={onCancel}
+      title={<Text fw={700}>{spec?.title}</Text>}
+      centered
+      // Reset the ack each time the modal re-opens for a fresh action.
+      onEnterTransitionEnd={() => setAcked(false)}
+    >
+      {spec && (
+        <Stack gap="md">
+          {isHard ? (
+            <Alert color="orange" icon={<IconAlertTriangle size={18} />} variant="light">
+              <Text size="sm" fw={600} mb={4}>
+                This is the point of no return.
+              </Text>
+              <Text size="sm">{spec.body}</Text>
+            </Alert>
+          ) : (
+            <Text size="sm">{spec.body}</Text>
+          )}
+
+          {isHard && spec.ack && (
+            <Checkbox
+              checked={acked}
+              onChange={(e) => setAcked(e.currentTarget.checked)}
+              label={spec.ack}
+            />
+          )}
+
+          <Group justify="flex-end" gap="sm">
+            <Button variant="default" onClick={onCancel} disabled={loading}>
+              Cancel
+            </Button>
+            <Button
+              color={spec.confirmLabel.toLowerCase().includes('reject') ? 'red' : undefined}
+              disabled={!canConfirm}
+              loading={loading}
+              onClick={onConfirm}
+            >
+              {spec.confirmLabel}
+            </Button>
+          </Group>
+        </Stack>
+      )}
+    </Modal>
+  )
+}
+
 export function DvDetailPage() {
   const { name } = useParams<{ name: string }>()
   const { session } = useSession()
@@ -67,6 +229,9 @@ export function DvDetailPage() {
   const [loading, setLoading] = useState(true)
   const [actioning, setActioning] = useState<DvTransition | null>(null)
   const [error, setError] = useState<ApiError | Error | null>(null)
+
+  // The transition awaiting confirmation (null = no modal open).
+  const [pending, setPending] = useState<DvTransition | null>(null)
 
   const load = useCallback(() => {
     if (!name) return
@@ -87,7 +252,7 @@ export function DvDetailPage() {
     load()
   }, [load])
 
-  async function doTransition(action: DvTransition) {
+  async function runTransition(action: DvTransition) {
     if (!name) return
     setError(null)
     setActioning(action)
@@ -97,8 +262,10 @@ export function DvDetailPage() {
       await dvApi.transition(name, action)
       const refreshed = await dvApi.get(name)
       setDv(refreshed)
+      setPending(null)
     } catch (e) {
       setError(e as Error)
+      setPending(null)
     } finally {
       setActioning(null)
     }
@@ -126,6 +293,7 @@ export function DvDetailPage() {
 
   const available = getAvailableTransitions(dv.status, session.roles)
   const rolesLabel = session.roles.length > 0 ? session.roles.join(', ') : 'none'
+  const pendingSpec = pending ? confirmSpecFor(pending, dv.name) : null
 
   return (
     <Stack gap="md">
@@ -143,6 +311,8 @@ export function DvDetailPage() {
 
       <ErrorBanner error={error} onDismiss={() => setError(null)} />
 
+      <StatusBanner status={dv.status} />
+
       <Paper withBorder shadow="xs" p="lg">
         <Title order={4} mb="md">General</Title>
         <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="lg">
@@ -157,12 +327,6 @@ export function DvDetailPage() {
             <Badge color={STATUS_COLOR[dv.status] ?? 'gray'} variant="light">
               {STATUS_LABELS[dv.status] ?? dv.status}
             </Badge>
-          </Field>
-          <Field label="Approved By">
-            {dv.approvedBy ?? <Text component="span" c="dimmed">—</Text>}
-          </Field>
-          <Field label="Approved for Payment By">
-            {dv.approvedForPaymentBy ?? <Text component="span" c="dimmed">—</Text>}
           </Field>
         </SimpleGrid>
       </Paper>
@@ -206,6 +370,11 @@ export function DvDetailPage() {
       </Paper>
 
       <Paper withBorder shadow="xs" p="lg">
+        <Title order={4} mb="md">Approval &amp; Audit Trail</Title>
+        <ApprovalTimeline dv={dv} />
+      </Paper>
+
+      <Paper withBorder shadow="xs" p="lg">
         <Title order={4} mb="sm">
           Workflow Actions
         </Title>
@@ -217,8 +386,7 @@ export function DvDetailPage() {
                 color={t.danger ? 'red' : undefined}
                 variant={t.danger ? 'light' : 'filled'}
                 disabled={actioning !== null}
-                loading={actioning === t.action}
-                onClick={() => doTransition(t.action)}
+                onClick={() => setPending(t.action)}
               >
                 {t.label}
               </Button>
@@ -233,6 +401,13 @@ export function DvDetailPage() {
           Active roles: {rolesLabel}
         </Text>
       </Paper>
+
+      <ConfirmModal
+        spec={pendingSpec}
+        loading={actioning !== null}
+        onConfirm={() => pending && runTransition(pending)}
+        onCancel={() => setPending(null)}
+      />
     </Stack>
   )
 }
