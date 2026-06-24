@@ -1,0 +1,174 @@
+.budget-page {
+  max-width: 960px;
+}
+
+/* ── Budget cards ────────────────────────────────────────────────────────── */
+.budget-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.budget-card {
+  background: #fff;
+  border: 1px solid var(--color-slate-200);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.budget-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4) var(--space-6);
+  border-bottom: 1px solid var(--color-slate-100);
+  background: var(--color-slate-50);
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.budget-card__id {
+  font-weight: 700;
+  color: var(--color-slate-800);
+  font-size: var(--font-size-base);
+  font-family: 'JetBrains Mono', 'Fira Mono', ui-monospace, monospace;
+}
+
+.budget-card__fy {
+  font-size: var(--font-size-sm);
+  color: var(--color-slate-500);
+  margin-left: var(--space-2);
+}
+
+/* ── Balance rows ────────────────────────────────────────────────────────── */
+.balance-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0;
+  padding: 0 var(--space-6);
+}
+
+.balance-row--sm {
+  padding: 0 var(--space-4);
+}
+
+.balance-item {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-4) 0;
+  border-right: 1px solid var(--color-slate-100);
+  padding-right: var(--space-4);
+  padding-left: var(--space-4);
+  gap: var(--space-1);
+}
+
+.balance-item:first-child {
+  padding-left: 0;
+}
+
+.balance-item:last-child {
+  border-right: none;
+  padding-right: 0;
+}
+
+.balance-item__label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-slate-500);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.balance-item__value {
+  font-size: var(--font-size-base);
+  font-weight: 700;
+  color: var(--color-slate-800);
+  font-variant-numeric: tabular-nums;
+}
+
+.balance-item--highlight .balance-item__value {
+  color: var(--color-slate-700);
+}
+
+/* ── Allotment sub-rows ──────────────────────────────────────────────────── */
+.allotment-list {
+  border-top: 1px solid var(--color-slate-200);
+}
+
+.allotment-row {
+  border-bottom: 1px solid var(--color-slate-100);
+  background: var(--color-slate-50);
+}
+
+.allotment-row:last-child {
+  border-bottom: none;
+}
+
+.allotment-row__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-4);
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.allotment-row__id {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--color-slate-600);
+  font-family: 'JetBrains Mono', 'Fira Mono', ui-monospace, monospace;
+}
+
+/* ── Slide-in panel ──────────────────────────────────────────────────────── */
+.panel-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.35);
+  z-index: 100;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+}
+
+.panel {
+  width: 420px;
+  max-width: 100%;
+  height: 100vh;
+  background: #fff;
+  box-shadow: var(--shadow-lg);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-6);
+  border-bottom: 1px solid var(--color-slate-200);
+}
+
+.panel-header h2 {
+  font-size: var(--font-size-xl);
+  font-weight: 700;
+  color: var(--color-slate-900);
+}
+
+.panel-close {
+  background: none;
+  border: none;
+  font-size: 1.5rem;
+  color: var(--color-slate-400);
+  cursor: pointer;
+  padding: 0 0.25rem;
+  line-height: 1;
+}
+.panel-close:hover { color: var(--color-slate-700); }
+
+.panel-form {
+  padding: var(--space-6);
+  flex: 1;
+}
