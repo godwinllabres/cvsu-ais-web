@@ -55,6 +55,30 @@ export interface DvStateView {
   approvedForPaymentBy: string | null
 }
 
+// The full single-DV read model returned by GET /disbursement-vouchers/{name}:
+// everything needed to process the DV, not just its status.
+export interface DvDetailView {
+  name: string
+  fiscalYear: number
+  encoder: string
+  amount: number
+  lifecycle: string
+  status: DvWorkflowStatus
+  fundingSourceCode: string
+  fundClusterCode: string
+  fundClusterName: string
+  papCode: string | null
+  locationCode: string | null
+  expenseClass: ExpenseClass | null
+  objectAccountCode: string | null
+  budgetCertified: boolean
+  internalAuditConfirmed: boolean
+  endUserConfirmed: boolean
+  accountantSigned: boolean
+  approvedBy: string | null
+  approvedForPaymentBy: string | null
+}
+
 // ── Budget ────────────────────────────────────────────────────────────────────
 
 export interface AppropriationCreatePayload {

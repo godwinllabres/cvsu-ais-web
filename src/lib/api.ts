@@ -1,6 +1,7 @@
 import type {
   DvCreatePayload,
   DvStateView,
+  DvDetailView,
   DvTransition,
   AppropriationCreatePayload,
   AppropriationView,
@@ -77,7 +78,7 @@ const post = <T>(path: string, body?: unknown) => request<T>('POST', path, body 
 
 export const dvApi = {
   list: () => get<DvStateView[]>('/api/disbursement-vouchers'),
-  get: (name: string) => get<DvStateView>(`/api/disbursement-vouchers/${encodeURIComponent(name)}`),
+  get: (name: string) => get<DvDetailView>(`/api/disbursement-vouchers/${encodeURIComponent(name)}`),
   create: (payload: DvCreatePayload) => post<DvStateView>('/api/disbursement-vouchers', payload),
   transition: (name: string, action: DvTransition) =>
     post<DvStateView>(`/api/disbursement-vouchers/${encodeURIComponent(name)}/${action}`),
