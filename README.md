@@ -83,10 +83,11 @@ Available roles: `Accounting Clerk`, `Accountant`, `Head of Agency`, `Cashier`, 
 
 | Path | Screen |
 |---|---|
-| `/dvs` | Disbursement Voucher list |
+| `/dvs` | Disbursement Voucher list (Mantine React Table) |
 | `/dvs/new` | New DV form (role: Accounting Clerk) |
 | `/dvs/:name` | DV detail + workflow action buttons filtered by current status and roles |
-| `/budget` | Appropriations list + create; Allot action; Obligate action; live balance display |
+| `/budget` | Appropriations grid (MRT) with expandable allotment detail panel; Allot / Obligate via modal |
+| `/reports` | COA financial registries — RAOD/RBUD, RAPAL, Trial Balance (tabbed MRT grids) |
 
 ---
 
@@ -96,21 +97,22 @@ Available roles: `Accounting Clerk`, `Accountant`, `Head of Agency`, `Cashier`, 
 src/
   types/api.ts            — Shared TypeScript interfaces and enums
   lib/
-    api.ts                — Typed fetch wrapper + ApiError class
-    transitions.ts        — DV workflow transition rules (which roles / statuses)
+    api.ts                — Typed fetch wrapper + ApiError class (dv / budget / reports)
+    transitions.ts        — DV workflow rules + status labels/colors
   context/
     SessionContext.tsx    — Session state (user, roles) + localStorage persistence
   components/
-    Header.tsx            — App shell: nav + session editor
-    ErrorBanner.tsx       — Non-blocking RFC-7807 error display
-    Spinner.tsx           — Loading indicator
+    Header.tsx            — Nav links + session editor (Mantine Popover)
+    ErrorBanner.tsx       — RFC-7807 error display (Mantine Alert)
+    Spinner.tsx           — Loading indicator (Mantine Loader)
   pages/
-    DvListPage.tsx        — DV list table
-    DvNewPage.tsx         — DV create form
+    DvListPage.tsx        — DV list (Mantine React Table)
+    DvNewPage.tsx         — DV create form (Mantine inputs)
     DvDetailPage.tsx      — DV status, approval fields, workflow actions
-    BudgetPage.tsx        — Budget registry (appropriations / allotments / obligations)
-  styles/                 — Per-component CSS files
-  index.css               — Global reset, design tokens, shared utility classes
-  App.tsx                 — Router + SessionProvider + header injection
-  main.tsx                — React root mount
+    BudgetPage.tsx        — Budget registry: appropriations grid + allotment/obligation modals
+    ReportsPage.tsx       — COA registries (RAOD/RBUD, RAPAL, Trial Balance)
+  theme.ts                — Mantine theme (slate palette, fonts, radius)
+  index.css               — Minimal global overrides (Mantine owns the reset)
+  App.tsx                 — AppShell + Router + SessionProvider + header injection
+  main.tsx                — React root mount + MantineProvider + Mantine/MRT CSS
 ```

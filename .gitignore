@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# Playwright smoke-test output
+screenshots
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
