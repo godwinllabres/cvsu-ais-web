@@ -1,4 +1,25 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import {
+  Title,
+  Group,
+  Button,
+  Modal,
+  Stack,
+  NumberInput,
+  TextInput,
+  Select,
+  Badge,
+  Text,
+  Paper,
+  SimpleGrid,
+} from '@mantine/core'
+import { IconPlus } from '@tabler/icons-react'
+import {
+  MantineReactTable,
+  useMantineReactTable,
+  type MRT_ColumnDef,
+  type MRT_RowData,
+} from 'mantine-react-table'
 import { budgetApi, ApiError } from '../lib/api'
 import type {
   AppropriationView,
@@ -7,13 +28,10 @@ import type {
   ExpenseClass,
 } from '../types/api'
 import { ErrorBanner } from '../components/ErrorBanner'
-import { Spinner } from '../components/Spinner'
-import '../styles/BudgetPage.css'
-import '../styles/Form.css'
 
 const FUNDING_SOURCES = [
-  { code: '01101101', label: '01101101 — Regular Agency Fund (Cluster 01)' },
-  { code: '05101101', label: '05101101 — IGF / STF (Cluster 05)' },
+  { value: '01101101', label: '01101101 — Regular Agency Fund (Cluster 01)' },
+  { value: '05101101', label: '05101101 — IGF / STF (Cluster 05)' },
 ]
 
 const EXPENSE_CLASSES: { value: ExpenseClass; label: string }[] = [
@@ -25,14 +43,28 @@ const EXPENSE_CLASSES: { value: ExpenseClass; label: string }[] = [
 
 const CURRENT_YEAR = new Date().getFullYear()
 
+const peso = (n: number) =>
+  '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
 type PanelState =
   | { kind: 'none' }
   | { kind: 'new-appropriation' }
   | { kind: 'allot'; appropriationId: string }
   | { kind: 'obligate'; allotmentId: string; appropriationId: string }
 
-function fmtCurrency(n: number) {
-  return '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+/** A right-aligned currency column. */
+function moneyColumn<T extends MRT_RowData>(
+  accessorKey: keyof T & string,
+  header: string,
+): MRT_ColumnDef<T> {
+  return {
+    accessorKey,
+    header,
+    size: 150,
+    mantineTableHeadCellProps: { align: 'right' },
+    mantineTableBodyCellProps: { align: 'right' },
+    Cell: ({ cell }) => peso(cell.getValue<number>()),
+  }
 }
 
 export function BudgetPage() {
@@ -46,7 +78,6 @@ export function BudgetPage() {
   const [actionError, setActionError] = useState<ApiError | Error | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
-  // Appropriation form
   const [appForm, setAppForm] = useState<AppropriationCreatePayload>({
     fiscalYear: CURRENT_YEAR,
     fundingSourceCode: '01101101',
@@ -57,7 +88,6 @@ export function BudgetPage() {
     finalAppropriation: 0,
   })
 
-  // Allotment / Obligation amount
   const [amount, setAmount] = useState(0)
 
   useEffect(() => {
@@ -68,8 +98,24 @@ export function BudgetPage() {
     setLoading(true)
     budgetApi
       .listAppropriations()
-      .then((data) => { setAppropriations(data); setLoading(false) })
-      .catch((e: unknown) => { setError(e as Error); setLoading(false) })
+      .then((data) => {
+        setAppropriations(data)
+        setLoading(false)
+      })
+      .catch((e: unknown) => {
+        setError(e as Error)
+        setLoading(false)
+      })
+  }
+
+  function openPanel(p: PanelState) {
+    setActionError(null)
+    setAmount(0)
+    setPanel(p)
+  }
+
+  function closePanel() {
+    setPanel({ kind: 'none' })
   }
 
   async function handleCreateAppropriation(e: React.FormEvent) {
@@ -79,9 +125,9 @@ export function BudgetPage() {
     try {
       const created = await budgetApi.createAppropriation(appForm)
       setAppropriations((prev) => [created, ...prev])
-      setPanel({ kind: 'none' })
-    } catch (e) {
-      setActionError(e as Error)
+      closePanel()
+    } catch (err) {
+      setActionError(err as Error)
     } finally {
       setSubmitting(false)
     }
@@ -96,12 +142,11 @@ export function BudgetPage() {
         ...prev,
         [appropriationId]: [allotment, ...(prev[appropriationId] ?? [])],
       }))
-      // Refresh appropriation balance
       const updated = await budgetApi.listAppropriations()
       setAppropriations(updated)
-      setPanel({ kind: 'none' })
-    } catch (e) {
-      setActionError(e as Error)
+      closePanel()
+    } catch (err) {
+      setActionError(err as Error)
     } finally {
       setSubmitting(false)
     }
@@ -112,215 +157,312 @@ export function BudgetPage() {
     setSubmitting(true)
     try {
       const obligation = await budgetApi.createObligation(allotmentId, { amount })
-      // Update the allotment's unobligated balance inline
       setAllotmentsByAppropriation((prev) => ({
         ...prev,
         [appropriationId]: (prev[appropriationId] ?? []).map((a) =>
           a.id === allotmentId
-            ? { ...a, obligated: a.obligated + obligation.amount, unobligated: obligation.allotmentUnobligatedBalance }
+            ? {
+                ...a,
+                obligated: a.obligated + obligation.amount,
+                unobligated: obligation.allotmentUnobligatedBalance,
+              }
             : a,
         ),
       }))
-      setPanel({ kind: 'none' })
-    } catch (e) {
-      setActionError(e as Error)
+      closePanel()
+    } catch (err) {
+      setActionError(err as Error)
     } finally {
       setSubmitting(false)
     }
   }
 
-  function openPanel(p: PanelState) {
-    setActionError(null)
-    setAmount(0)
-    setPanel(p)
-  }
+  const columns = useMemo<MRT_ColumnDef<AppropriationView>[]>(
+    () => [
+      { accessorKey: 'id', header: 'Appropriation', size: 200 },
+      {
+        accessorKey: 'fiscalYear',
+        header: 'FY',
+        size: 80,
+        Cell: ({ cell }) => cell.getValue<number | undefined>() ?? '—',
+      },
+      {
+        accessorKey: 'expenseClass',
+        header: 'Class',
+        size: 90,
+        Cell: ({ cell }) => {
+          const ec = cell.getValue<ExpenseClass | undefined>()
+          return ec ? <Badge variant="light" color="slate">{ec.toUpperCase()}</Badge> : '—'
+        },
+      },
+      moneyColumn<AppropriationView>('finalAppropriation', 'Final Appropriation'),
+      moneyColumn<AppropriationView>('allotted', 'Allotted'),
+      moneyColumn<AppropriationView>('unallotted', 'Unallotted'),
+    ],
+    [],
+  )
+
+  const table = useMantineReactTable({
+    columns,
+    data: appropriations,
+    state: { isLoading: loading },
+    initialState: { density: 'xs' },
+    enableColumnActions: false,
+    mantinePaperProps: { withBorder: true, shadow: 'xs' },
+    enableRowActions: true,
+    positionActionsColumn: 'last',
+    renderRowActions: ({ row }) => (
+      <Button
+        size="compact-sm"
+        variant="light"
+        leftSection={<IconPlus size={14} />}
+        onClick={() => openPanel({ kind: 'allot', appropriationId: row.original.id })}
+      >
+        Allot
+      </Button>
+    ),
+    renderDetailPanel: ({ row }) => {
+      const allotments = allotmentsByAppropriation[row.original.id] ?? []
+      if (allotments.length === 0) {
+        return (
+          <Text c="dimmed" size="sm" px="md">
+            No allotments recorded in this session. Use “Allot” to add one.
+          </Text>
+        )
+      }
+      return (
+        <Stack gap="sm" px="md" py="xs">
+          {allotments.map((al) => (
+            <Paper key={al.id} withBorder p="sm" radius="sm">
+              <Group justify="space-between" mb="xs">
+                <Text fw={500} size="sm">
+                  Allotment {al.id}
+                </Text>
+                <Button
+                  size="compact-xs"
+                  variant="light"
+                  leftSection={<IconPlus size={12} />}
+                  onClick={() =>
+                    openPanel({
+                      kind: 'obligate',
+                      allotmentId: al.id,
+                      appropriationId: row.original.id,
+                    })
+                  }
+                >
+                  Obligate
+                </Button>
+              </Group>
+              <SimpleGrid cols={3} spacing="xs">
+                <BalanceItem label="Amount" value={al.amount} />
+                <BalanceItem label="Obligated" value={al.obligated} />
+                <BalanceItem label="Unobligated" value={al.unobligated} highlight />
+              </SimpleGrid>
+            </Paper>
+          ))}
+        </Stack>
+      )
+    },
+  })
+
+  const modalTitle =
+    panel.kind === 'new-appropriation'
+      ? 'New Appropriation'
+      : panel.kind === 'allot'
+        ? 'New Allotment'
+        : panel.kind === 'obligate'
+          ? 'New Obligation'
+          : ''
 
   return (
-    <div className="page budget-page">
-      <div className="page-header">
-        <h1>Budget Registry</h1>
-        <button className="btn btn-primary" onClick={() => openPanel({ kind: 'new-appropriation' })}>
-          + New Appropriation
-        </button>
-      </div>
+    <>
+      <Group justify="space-between" mb="md">
+        <Title order={2}>Budget Registry</Title>
+        <Button
+          leftSection={<IconPlus size={16} />}
+          onClick={() => openPanel({ kind: 'new-appropriation' })}
+        >
+          New Appropriation
+        </Button>
+      </Group>
 
       <ErrorBanner error={error} onDismiss={() => setError(null)} />
 
-      {/* ── Side panel ─────────────────────────────────────────── */}
-      {panel.kind !== 'none' && (
-        <div className="panel-overlay" onClick={() => setPanel({ kind: 'none' })}>
-          <div className="panel" onClick={(e) => e.stopPropagation()}>
-            <div className="panel-header">
-              <h2>
-                {panel.kind === 'new-appropriation' && 'New Appropriation'}
-                {panel.kind === 'allot' && 'New Allotment'}
-                {panel.kind === 'obligate' && 'New Obligation'}
-              </h2>
-              <button className="panel-close" onClick={() => setPanel({ kind: 'none' })}>
-                &times;
-              </button>
-            </div>
+      <MantineReactTable table={table} />
 
-            <ErrorBanner error={actionError} onDismiss={() => setActionError(null)} />
+      <Modal opened={panel.kind !== 'none'} onClose={closePanel} title={modalTitle} centered>
+        <ErrorBanner error={actionError} onDismiss={() => setActionError(null)} />
 
-            {panel.kind === 'new-appropriation' && (
-              <form onSubmit={handleCreateAppropriation} className="panel-form">
-                <div className="form-row">
-                  <label className="form-label">Fiscal Year</label>
-                  <input type="number" className="form-input" value={appForm.fiscalYear} min={2020} max={2099} required
-                    onChange={(e) => setAppForm((p) => ({ ...p, fiscalYear: parseInt(e.target.value, 10) }))} />
-                </div>
-                <div className="form-row">
-                  <label className="form-label">Funding Source</label>
-                  <select className="form-select" value={appForm.fundingSourceCode} required
-                    onChange={(e) => setAppForm((p) => ({ ...p, fundingSourceCode: e.target.value }))} >
-                    {FUNDING_SOURCES.map((fs) => <option key={fs.code} value={fs.code}>{fs.label}</option>)}
-                  </select>
-                </div>
-                <div className="form-row">
-                  <label className="form-label">PAP Code</label>
-                  <input type="text" className="form-input" placeholder="e.g. 310100100001000" value={appForm.papCode} required
-                    onChange={(e) => setAppForm((p) => ({ ...p, papCode: e.target.value }))} />
-                </div>
-                <div className="form-row">
-                  <label className="form-label">Location Code</label>
-                  <input type="text" className="form-input" placeholder="e.g. 042105000" value={appForm.locationCode} required
-                    onChange={(e) => setAppForm((p) => ({ ...p, locationCode: e.target.value }))} />
-                </div>
-                <div className="form-row">
-                  <label className="form-label">Expense Class</label>
-                  <select className="form-select" value={appForm.expenseClass} required
-                    onChange={(e) => setAppForm((p) => ({ ...p, expenseClass: e.target.value as ExpenseClass }))} >
-                    {EXPENSE_CLASSES.map((ec) => <option key={ec.value} value={ec.value}>{ec.label}</option>)}
-                  </select>
-                </div>
-                <div className="form-row">
-                  <label className="form-label">Object Account Code</label>
-                  <input type="text" className="form-input" placeholder="e.g. 50201010" value={appForm.objectAccountCode} required
-                    onChange={(e) => setAppForm((p) => ({ ...p, objectAccountCode: e.target.value }))} />
-                </div>
-                <div className="form-row">
-                  <label className="form-label">Final Appropriation (₱)</label>
-                  <input type="number" className="form-input" value={appForm.finalAppropriation} min={1} step={0.01} required
-                    onChange={(e) => setAppForm((p) => ({ ...p, finalAppropriation: parseFloat(e.target.value) }))} />
-                </div>
-                <div className="form-actions">
-                  <button type="button" className="btn btn-secondary" onClick={() => setPanel({ kind: 'none' })} disabled={submitting}>Cancel</button>
-                  <button type="submit" className="btn btn-primary" disabled={submitting}>
-                    {submitting ? <Spinner size="sm" /> : 'Create'}
-                  </button>
-                </div>
-              </form>
-            )}
+        {panel.kind === 'new-appropriation' && (
+          <form onSubmit={handleCreateAppropriation}>
+            <Stack gap="sm">
+              <NumberInput
+                label="Fiscal Year"
+                value={appForm.fiscalYear}
+                onChange={(v) =>
+                  setAppForm((p) => ({ ...p, fiscalYear: typeof v === 'number' ? v : CURRENT_YEAR }))
+                }
+                min={2020}
+                max={2099}
+                allowDecimal={false}
+                required
+              />
+              <Select
+                label="Funding Source"
+                data={FUNDING_SOURCES}
+                value={appForm.fundingSourceCode}
+                onChange={(v) => v && setAppForm((p) => ({ ...p, fundingSourceCode: v }))}
+                allowDeselect={false}
+                required
+              />
+              <TextInput
+                label="PAP Code"
+                placeholder="e.g. 310100100001000"
+                value={appForm.papCode}
+                onChange={(e) => setAppForm((p) => ({ ...p, papCode: e.currentTarget.value }))}
+                required
+              />
+              <TextInput
+                label="Location Code"
+                placeholder="e.g. 042105000"
+                value={appForm.locationCode}
+                onChange={(e) => setAppForm((p) => ({ ...p, locationCode: e.currentTarget.value }))}
+                required
+              />
+              <Select
+                label="Expense Class"
+                data={EXPENSE_CLASSES}
+                value={appForm.expenseClass}
+                onChange={(v) => v && setAppForm((p) => ({ ...p, expenseClass: v as ExpenseClass }))}
+                allowDeselect={false}
+                required
+              />
+              <TextInput
+                label="Object Account Code"
+                placeholder="e.g. 50201010"
+                value={appForm.objectAccountCode}
+                onChange={(e) =>
+                  setAppForm((p) => ({ ...p, objectAccountCode: e.currentTarget.value }))
+                }
+                required
+              />
+              <NumberInput
+                label="Final Appropriation"
+                prefix="₱ "
+                thousandSeparator=","
+                value={appForm.finalAppropriation}
+                onChange={(v) =>
+                  setAppForm((p) => ({ ...p, finalAppropriation: typeof v === 'number' ? v : 0 }))
+                }
+                min={1}
+                decimalScale={2}
+                required
+              />
+              <Group justify="flex-end">
+                <Button type="button" variant="default" onClick={closePanel} disabled={submitting}>
+                  Cancel
+                </Button>
+                <Button type="submit" loading={submitting}>
+                  Create
+                </Button>
+              </Group>
+            </Stack>
+          </form>
+        )}
 
-            {panel.kind === 'allot' && (
-              <form onSubmit={(e) => { e.preventDefault(); handleAllot(panel.appropriationId) }} className="panel-form">
-                <div className="form-row">
-                  <label className="form-label">Allotment Amount (₱)</label>
-                  <input type="number" className="form-input" value={amount} min={0.01} step={0.01} required
-                    onChange={(e) => setAmount(parseFloat(e.target.value))} />
-                </div>
-                <div className="form-actions">
-                  <button type="button" className="btn btn-secondary" onClick={() => setPanel({ kind: 'none' })} disabled={submitting}>Cancel</button>
-                  <button type="submit" className="btn btn-primary" disabled={submitting}>
-                    {submitting ? <Spinner size="sm" /> : 'Allot'}
-                  </button>
-                </div>
-              </form>
-            )}
+        {panel.kind === 'allot' && (
+          <AmountForm
+            label="Allotment Amount"
+            submitLabel="Allot"
+            amount={amount}
+            setAmount={setAmount}
+            submitting={submitting}
+            onCancel={closePanel}
+            onSubmit={() => handleAllot(panel.appropriationId)}
+          />
+        )}
 
-            {panel.kind === 'obligate' && (
-              <form onSubmit={(e) => { e.preventDefault(); handleObligate(panel.allotmentId, panel.appropriationId) }} className="panel-form">
-                <div className="form-row">
-                  <label className="form-label">Obligation Amount (₱)</label>
-                  <input type="number" className="form-input" value={amount} min={0.01} step={0.01} required
-                    onChange={(e) => setAmount(parseFloat(e.target.value))} />
-                </div>
-                <div className="form-actions">
-                  <button type="button" className="btn btn-secondary" onClick={() => setPanel({ kind: 'none' })} disabled={submitting}>Cancel</button>
-                  <button type="submit" className="btn btn-primary" disabled={submitting}>
-                    {submitting ? <Spinner size="sm" /> : 'Obligate'}
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
+        {panel.kind === 'obligate' && (
+          <AmountForm
+            label="Obligation Amount"
+            submitLabel="Obligate"
+            amount={amount}
+            setAmount={setAmount}
+            submitting={submitting}
+            onCancel={closePanel}
+            onSubmit={() => handleObligate(panel.allotmentId, panel.appropriationId)}
+          />
+        )}
+      </Modal>
+    </>
+  )
+}
 
-      {/* ── Appropriations table ─────────────────────────────── */}
-      {loading ? (
-        <div className="page-loading"><Spinner /></div>
-      ) : appropriations.length === 0 ? (
-        <div className="page-empty">No appropriations found. Create one to get started.</div>
-      ) : (
-        <div className="budget-list">
-          {appropriations.map((app) => {
-            const allotments = allotmentsByAppropriation[app.id] ?? []
-            return (
-              <div key={app.id} className="budget-card">
-                <div className="budget-card__header">
-                  <div>
-                    <span className="budget-card__id">{app.id}</span>
-                    {app.fiscalYear && <span className="budget-card__fy"> FY {app.fiscalYear}</span>}
-                    {app.expenseClass && <span className="badge badge-ec">{app.expenseClass.toUpperCase()}</span>}
-                  </div>
-                  <button className="btn btn-sm btn-secondary"
-                    onClick={() => openPanel({ kind: 'allot', appropriationId: app.id })}>
-                    + Allot
-                  </button>
-                </div>
-
-                <div className="balance-row">
-                  <div className="balance-item">
-                    <span className="balance-item__label">Final Appropriation</span>
-                    <span className="balance-item__value">{fmtCurrency(app.finalAppropriation)}</span>
-                  </div>
-                  <div className="balance-item">
-                    <span className="balance-item__label">Allotted</span>
-                    <span className="balance-item__value">{fmtCurrency(app.allotted)}</span>
-                  </div>
-                  <div className="balance-item balance-item--highlight">
-                    <span className="balance-item__label">Unallotted Balance</span>
-                    <span className="balance-item__value">{fmtCurrency(app.unallotted)}</span>
-                  </div>
-                </div>
-
-                {/* Allotment rows */}
-                {allotments.length > 0 && (
-                  <div className="allotment-list">
-                    {allotments.map((al) => (
-                      <div key={al.id} className="allotment-row">
-                        <div className="allotment-row__header">
-                          <span className="allotment-row__id">Allotment {al.id}</span>
-                          <button className="btn btn-sm btn-secondary"
-                            onClick={() => openPanel({ kind: 'obligate', allotmentId: al.id, appropriationId: app.id })}>
-                            + Obligate
-                          </button>
-                        </div>
-                        <div className="balance-row balance-row--sm">
-                          <div className="balance-item">
-                            <span className="balance-item__label">Allotment Amount</span>
-                            <span className="balance-item__value">{fmtCurrency(al.amount)}</span>
-                          </div>
-                          <div className="balance-item">
-                            <span className="balance-item__label">Obligated</span>
-                            <span className="balance-item__value">{fmtCurrency(al.obligated)}</span>
-                          </div>
-                          <div className="balance-item balance-item--highlight">
-                            <span className="balance-item__label">Unobligated</span>
-                            <span className="balance-item__value">{fmtCurrency(al.unobligated)}</span>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      )}
+function BalanceItem({
+  label,
+  value,
+  highlight,
+}: {
+  label: string
+  value: number
+  highlight?: boolean
+}) {
+  return (
+    <div>
+      <Text size="xs" c="dimmed">
+        {label}
+      </Text>
+      <Text size="sm" fw={highlight ? 700 : 500} c={highlight ? 'slate.7' : undefined}>
+        {peso(value)}
+      </Text>
     </div>
+  )
+}
+
+function AmountForm({
+  label,
+  submitLabel,
+  amount,
+  setAmount,
+  submitting,
+  onCancel,
+  onSubmit,
+}: {
+  label: string
+  submitLabel: string
+  amount: number
+  setAmount: (n: number) => void
+  submitting: boolean
+  onCancel: () => void
+  onSubmit: () => void
+}) {
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        onSubmit()
+      }}
+    >
+      <Stack gap="sm">
+        <NumberInput
+          label={label}
+          prefix="₱ "
+          thousandSeparator=","
+          value={amount}
+          onChange={(v) => setAmount(typeof v === 'number' ? v : 0)}
+          min={0.01}
+          decimalScale={2}
+          required
+        />
+        <Group justify="flex-end">
+          <Button type="button" variant="default" onClick={onCancel} disabled={submitting}>
+            Cancel
+          </Button>
+          <Button type="submit" loading={submitting}>
+            {submitLabel}
+          </Button>
+        </Group>
+      </Stack>
+    </form>
   )
 }

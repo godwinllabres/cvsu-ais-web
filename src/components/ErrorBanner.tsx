@@ -1,5 +1,6 @@
+import { Alert, Code } from '@mantine/core'
+import { IconAlertTriangle } from '@tabler/icons-react'
 import type { ApiError } from '../lib/api'
-import '../styles/ErrorBanner.css'
 
 interface Props {
   error: ApiError | Error | null
@@ -16,16 +17,17 @@ export function ErrorBanner({ error, onDismiss }: Props) {
   const code = apiErr?.problem.code
 
   return (
-    <div className="error-banner" role="alert">
-      <div className="error-banner__content">
-        <strong className="error-banner__title">{title}</strong>
-        {code && <span className="error-banner__code">[{code}]</span>}
-      </div>
-      {onDismiss && (
-        <button className="error-banner__dismiss" onClick={onDismiss} aria-label="Dismiss error">
-          &times;
-        </button>
-      )}
-    </div>
+    <Alert
+      variant="light"
+      color="red"
+      icon={<IconAlertTriangle size={18} />}
+      title={title}
+      withCloseButton={Boolean(onDismiss)}
+      onClose={onDismiss}
+      mb="md"
+      role="alert"
+    >
+      {code && <Code color="red">{code}</Code>}
+    </Alert>
   )
 }

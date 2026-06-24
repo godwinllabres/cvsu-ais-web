@@ -1,13 +1,35 @@
 import { useEffect, useState, useCallback } from 'react'
 import { useParams, Link } from 'react-router-dom'
+import {
+  Title,
+  Paper,
+  Stack,
+  Group,
+  Button,
+  Badge,
+  Anchor,
+  Breadcrumbs,
+  Text,
+  SimpleGrid,
+  Center,
+  Loader,
+} from '@mantine/core'
 import { dvApi, ApiError } from '../lib/api'
-import type { DvStateView } from '../types/api'
-import type { DvTransition } from '../types/api'
-import { getAvailableTransitions, STATUS_LABELS, STATUS_CLASS } from '../lib/transitions'
+import type { DvStateView, DvTransition } from '../types/api'
+import { getAvailableTransitions, STATUS_LABELS, STATUS_COLOR } from '../lib/transitions'
 import { useSession } from '../context/SessionContext'
 import { ErrorBanner } from '../components/ErrorBanner'
-import { Spinner } from '../components/Spinner'
-import '../styles/DvDetailPage.css'
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
+        {label}
+      </Text>
+      <Text size="sm">{children}</Text>
+    </div>
+  )
+}
 
 export function DvDetailPage() {
   const { name } = useParams<{ name: string }>()
@@ -22,11 +44,19 @@ export function DvDetailPage() {
     setLoading(true)
     dvApi
       .get(name)
-      .then((data) => { setDv(data); setLoading(false) })
-      .catch((e: unknown) => { setError(e as Error); setLoading(false) })
+      .then((data) => {
+        setDv(data)
+        setLoading(false)
+      })
+      .catch((e: unknown) => {
+        setError(e as Error)
+        setLoading(false)
+      })
   }, [name])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    load()
+  }, [load])
 
   async function doTransition(action: DvTransition) {
     if (!name) return
@@ -44,94 +74,90 @@ export function DvDetailPage() {
 
   if (loading) {
     return (
-      <div className="page">
-        <div className="page-loading"><Spinner /></div>
-      </div>
+      <Center py="xl">
+        <Loader color="slate" />
+      </Center>
     )
   }
 
   if (!dv) {
     return (
-      <div className="page">
+      <Stack>
         <ErrorBanner error={error} onDismiss={() => setError(null)} />
-        <div className="page-empty">Disbursement Voucher not found.</div>
-        <Link to="/dvs" className="btn btn-secondary" style={{ marginTop: '1rem' }}>Back to list</Link>
-      </div>
+        <Text c="dimmed">Disbursement Voucher not found.</Text>
+        <Button component={Link} to="/dvs" variant="default" w="fit-content">
+          Back to list
+        </Button>
+      </Stack>
     )
   }
 
   const available = getAvailableTransitions(dv.status, session.roles)
+  const rolesLabel = session.roles.length > 0 ? session.roles.join(', ') : 'none'
 
   return (
-    <div className="page dv-detail-page">
-      <div className="page-header">
-        <div>
-          <Link to="/dvs" className="breadcrumb">Disbursement Vouchers</Link>
-          <span className="breadcrumb-sep"> / </span>
-          <span className="breadcrumb-current">{dv.name}</span>
-        </div>
-        <span className={`badge badge-lg ${STATUS_CLASS[dv.status] ?? 'badge-draft'}`}>
+    <Stack gap="md">
+      <Group justify="space-between" align="center">
+        <Breadcrumbs>
+          <Anchor component={Link} to="/dvs">
+            Disbursement Vouchers
+          </Anchor>
+          <Text>{dv.name}</Text>
+        </Breadcrumbs>
+        <Badge size="lg" color={STATUS_COLOR[dv.status] ?? 'gray'} variant="light">
           {STATUS_LABELS[dv.status] ?? dv.status}
-        </span>
-      </div>
+        </Badge>
+      </Group>
 
       <ErrorBanner error={error} onDismiss={() => setError(null)} />
 
-      <div className="detail-card">
-        <dl className="detail-grid">
-          <dt>DV Number</dt>
-          <dd>{dv.name}</dd>
-
-          <dt>Lifecycle</dt>
-          <dd>{dv.lifecycle}</dd>
-
-          <dt>Fund Cluster</dt>
-          <dd>{dv.fundCluster}</dd>
-
-          <dt>Status</dt>
-          <dd>
-            <span className={`badge ${STATUS_CLASS[dv.status] ?? 'badge-draft'}`}>
+      <Paper withBorder shadow="xs" p="lg">
+        <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="lg">
+          <Field label="DV Number">{dv.name}</Field>
+          <Field label="Lifecycle">{dv.lifecycle}</Field>
+          <Field label="Fund Cluster">{dv.fundCluster}</Field>
+          <Field label="Status">
+            <Badge color={STATUS_COLOR[dv.status] ?? 'gray'} variant="light">
               {STATUS_LABELS[dv.status] ?? dv.status}
-            </span>
-          </dd>
+            </Badge>
+          </Field>
+          <Field label="Approved By">
+            {dv.approvedBy ?? <Text component="span" c="dimmed">—</Text>}
+          </Field>
+          <Field label="Approved for Payment By">
+            {dv.approvedForPaymentBy ?? <Text component="span" c="dimmed">—</Text>}
+          </Field>
+        </SimpleGrid>
+      </Paper>
 
-          <dt>Approved By</dt>
-          <dd>{dv.approvedBy ?? <span className="muted">—</span>}</dd>
-
-          <dt>Approved for Payment By</dt>
-          <dd>{dv.approvedForPaymentBy ?? <span className="muted">—</span>}</dd>
-        </dl>
-      </div>
-
-      {available.length > 0 && (
-        <div className="workflow-actions">
-          <h2 className="workflow-actions__title">Workflow Actions</h2>
-          <div className="workflow-actions__buttons">
+      <Paper withBorder shadow="xs" p="lg">
+        <Title order={4} mb="sm">
+          Workflow Actions
+        </Title>
+        {available.length > 0 ? (
+          <Group>
             {available.map((t) => (
-              <button
+              <Button
                 key={t.action}
-                className={`btn ${t.danger ? 'btn-danger' : 'btn-primary'}`}
+                color={t.danger ? 'red' : undefined}
+                variant={t.danger ? 'light' : 'filled'}
                 disabled={actioning !== null}
+                loading={actioning === t.action}
                 onClick={() => doTransition(t.action)}
               >
-                {actioning === t.action ? <Spinner size="sm" /> : t.label}
-              </button>
+                {t.label}
+              </Button>
             ))}
-          </div>
-          <p className="workflow-actions__hint">
-            Active roles: {session.roles.length > 0 ? session.roles.join(', ') : <em>none</em>}
-          </p>
-        </div>
-      )}
-
-      {available.length === 0 && (
-        <div className="workflow-actions workflow-actions--empty">
-          <p>No actions available for your current roles in this status.</p>
-          <p className="workflow-actions__hint">
-            Active roles: {session.roles.length > 0 ? session.roles.join(', ') : <em>none</em>}
-          </p>
-        </div>
-      )}
-    </div>
+          </Group>
+        ) : (
+          <Text c="dimmed" size="sm">
+            No actions available for your current roles in this status.
+          </Text>
+        )}
+        <Text c="dimmed" size="xs" mt="sm">
+          Active roles: {rolesLabel}
+        </Text>
+      </Paper>
+    </Stack>
   )
 }

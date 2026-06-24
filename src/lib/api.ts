@@ -8,6 +8,9 @@ import type {
   AllotmentView,
   ObligationCreatePayload,
   ObligationView,
+  BudgetRegistryReport,
+  AppropriationAllotmentReport,
+  TrialBalanceReport,
   ProblemDetails,
 } from '../types/api'
 
@@ -90,4 +93,17 @@ export const budgetApi = {
     post<AllotmentView>(`/api/appropriations/${encodeURIComponent(appropriationId)}/allotments`, payload),
   createObligation: (allotmentId: string, payload: ObligationCreatePayload) =>
     post<ObligationView>(`/api/allotments/${encodeURIComponent(allotmentId)}/obligations`, payload),
+}
+
+// ── Reports endpoints ─────────────────────────────────────────────────────────
+
+const fy = (fiscalYear?: number) => (fiscalYear ? `?fiscalYear=${fiscalYear}` : '')
+
+export const reportsApi = {
+  budgetRegistry: (fiscalYear?: number) =>
+    get<BudgetRegistryReport>(`/api/reports/budget-registry${fy(fiscalYear)}`),
+  rapal: (fiscalYear?: number) =>
+    get<AppropriationAllotmentReport>(`/api/reports/rapal${fy(fiscalYear)}`),
+  trialBalance: (fiscalYear?: number) =>
+    get<TrialBalanceReport>(`/api/reports/trial-balance${fy(fiscalYear)}`),
 }

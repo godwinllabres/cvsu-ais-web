@@ -10,7 +10,9 @@ Covers Disbursement Voucher lifecycle management and the budget execution cycle
 
 - **Vite 8** + **React 19** + **TypeScript** (strict, `erasableSyntaxOnly`)
 - **React Router v7** for client-side routing
-- Plain CSS (CSS custom properties, slate accent palette) — no UI framework
+- **Mantine v7** component library (`@mantine/core`, `@mantine/hooks`, `@mantine/dates`) — slate-themed via `src/theme.ts`
+- **Mantine React Table v2** (`mantine-react-table`) for all data grids
+- **Tabler Icons** (`@tabler/icons-react`)
 - Typed `fetch` wrapper (`src/lib/api.ts`) — no axios or TanStack Query
 
 ---

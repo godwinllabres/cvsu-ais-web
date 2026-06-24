@@ -1,14 +1,24 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import {
+  Title,
+  Paper,
+  Stack,
+  Group,
+  Button,
+  NumberInput,
+  TextInput,
+  Select,
+  Checkbox,
+  Fieldset,
+} from '@mantine/core'
 import { dvApi, ApiError } from '../lib/api'
 import type { DvCreatePayload, ExpenseClass } from '../types/api'
 import { ErrorBanner } from '../components/ErrorBanner'
-import { Spinner } from '../components/Spinner'
-import '../styles/Form.css'
 
 const FUNDING_SOURCES = [
-  { code: '01101101', label: 'Regular Agency Fund (Cluster 01)' },
-  { code: '05101101', label: 'Internally Generated Funds / STF (Cluster 05)' },
+  { value: '01101101', label: '01101101 — Regular Agency Fund (Cluster 01)' },
+  { value: '05101101', label: '05101101 — Internally Generated Funds / STF (Cluster 05)' },
 ]
 
 const EXPENSE_CLASSES: { value: ExpenseClass; label: string }[] = [
@@ -16,6 +26,13 @@ const EXPENSE_CLASSES: { value: ExpenseClass; label: string }[] = [
   { value: 'Mooe', label: 'MOOE — Maintenance & Other Operating Expenses' },
   { value: 'Fe', label: 'FE — Financial Expenses' },
   { value: 'Co', label: 'CO — Capital Outlays' },
+]
+
+const CERTIFICATIONS: [keyof DvCreatePayload, string][] = [
+  ['budgetCertified', 'Budget Office fund sufficiency certified'],
+  ['internalAuditConfirmed', 'Internal Audit confirmed'],
+  ['endUserConfirmed', 'End-user confirmed'],
+  ['accountantSigned', 'Accountant signed'],
 ]
 
 const CURRENT_YEAR = new Date().getFullYear()
@@ -57,157 +74,109 @@ export function DvNewPage() {
   }
 
   return (
-    <div className="page form-page">
-      <div className="page-header">
-        <h1>New Disbursement Voucher</h1>
-      </div>
+    <>
+      <Title order={2} mb="md">
+        New Disbursement Voucher
+      </Title>
 
       <ErrorBanner error={error} onDismiss={() => setError(null)} />
 
-      <form className="form-card" onSubmit={handleSubmit}>
-        <section className="form-section">
-          <h2 className="form-section__title">General</h2>
+      <Paper withBorder shadow="xs" p="lg" component="form" onSubmit={handleSubmit}>
+        <Stack gap="lg">
+          <Fieldset legend="General">
+            <Stack gap="sm">
+              <NumberInput
+                label="Fiscal Year"
+                value={form.fiscalYear}
+                onChange={(v) => set('fiscalYear', typeof v === 'number' ? v : CURRENT_YEAR)}
+                min={2020}
+                max={2099}
+                allowDecimal={false}
+                required
+              />
+              <NumberInput
+                label="Amount"
+                prefix="₱ "
+                thousandSeparator=","
+                value={form.amount}
+                onChange={(v) => set('amount', typeof v === 'number' ? v : 0)}
+                min={0.01}
+                decimalScale={2}
+                required
+              />
+            </Stack>
+          </Fieldset>
 
-          <div className="form-row">
-            <label className="form-label" htmlFor="fiscalYear">Fiscal Year</label>
-            <input
-              id="fiscalYear"
-              type="number"
-              className="form-input"
-              value={form.fiscalYear}
-              min={2020}
-              max={2099}
-              required
-              onChange={(e) => set('fiscalYear', parseInt(e.target.value, 10))}
-            />
-          </div>
+          <Fieldset legend="UACS / Budget Classification">
+            <Stack gap="sm">
+              <Select
+                label="Funding Source"
+                data={FUNDING_SOURCES}
+                value={form.fundingSourceCode}
+                onChange={(v) => v && set('fundingSourceCode', v)}
+                allowDeselect={false}
+                required
+              />
+              <TextInput
+                label="PAP Code"
+                placeholder="e.g. 310100100001000"
+                value={form.papCode}
+                onChange={(e) => set('papCode', e.currentTarget.value)}
+                required
+              />
+              <TextInput
+                label="Location Code"
+                placeholder="e.g. 042105000"
+                value={form.locationCode}
+                onChange={(e) => set('locationCode', e.currentTarget.value)}
+                required
+              />
+              <Select
+                label="Expense Class"
+                data={EXPENSE_CLASSES}
+                value={form.expenseClass}
+                onChange={(v) => v && set('expenseClass', v as ExpenseClass)}
+                allowDeselect={false}
+                required
+              />
+              <TextInput
+                label="Object Account Code (RCA)"
+                placeholder="e.g. 50201010"
+                value={form.objectAccountCode}
+                onChange={(e) => set('objectAccountCode', e.currentTarget.value)}
+                required
+              />
+            </Stack>
+          </Fieldset>
 
-          <div className="form-row">
-            <label className="form-label" htmlFor="amount">Amount (₱)</label>
-            <input
-              id="amount"
-              type="number"
-              className="form-input"
-              value={form.amount}
-              min={0.01}
-              step={0.01}
-              required
-              onChange={(e) => set('amount', parseFloat(e.target.value))}
-            />
-          </div>
-        </section>
-
-        <section className="form-section">
-          <h2 className="form-section__title">UACS / Budget Classification</h2>
-
-          <div className="form-row">
-            <label className="form-label" htmlFor="fundingSourceCode">Funding Source</label>
-            <select
-              id="fundingSourceCode"
-              className="form-select"
-              value={form.fundingSourceCode}
-              onChange={(e) => set('fundingSourceCode', e.target.value)}
-              required
-            >
-              {FUNDING_SOURCES.map((fs) => (
-                <option key={fs.code} value={fs.code}>{fs.code} — {fs.label}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="form-row">
-            <label className="form-label" htmlFor="papCode">PAP Code</label>
-            <input
-              id="papCode"
-              type="text"
-              className="form-input"
-              placeholder="e.g. 310100100001000"
-              value={form.papCode}
-              required
-              onChange={(e) => set('papCode', e.target.value)}
-            />
-          </div>
-
-          <div className="form-row">
-            <label className="form-label" htmlFor="locationCode">Location Code</label>
-            <input
-              id="locationCode"
-              type="text"
-              className="form-input"
-              placeholder="e.g. 042105000"
-              value={form.locationCode}
-              required
-              onChange={(e) => set('locationCode', e.target.value)}
-            />
-          </div>
-
-          <div className="form-row">
-            <label className="form-label" htmlFor="expenseClass">Expense Class</label>
-            <select
-              id="expenseClass"
-              className="form-select"
-              value={form.expenseClass}
-              onChange={(e) => set('expenseClass', e.target.value as ExpenseClass)}
-              required
-            >
-              {EXPENSE_CLASSES.map((ec) => (
-                <option key={ec.value} value={ec.value}>{ec.label}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="form-row">
-            <label className="form-label" htmlFor="objectAccountCode">Object Account Code (RCA)</label>
-            <input
-              id="objectAccountCode"
-              type="text"
-              className="form-input"
-              placeholder="e.g. 50201010"
-              value={form.objectAccountCode}
-              required
-              onChange={(e) => set('objectAccountCode', e.target.value)}
-            />
-          </div>
-        </section>
-
-        <section className="form-section">
-          <h2 className="form-section__title">Certifications</h2>
-
-          <div className="form-checkboxes">
-            {(
-              [
-                ['budgetCertified', 'Budget Office fund sufficiency certified'],
-                ['internalAuditConfirmed', 'Internal Audit confirmed'],
-                ['endUserConfirmed', 'End-user confirmed'],
-                ['accountantSigned', 'Accountant signed'],
-              ] as [keyof DvCreatePayload, string][]
-            ).map(([field, label]) => (
-              <label key={field} className="form-checkbox-row">
-                <input
-                  type="checkbox"
+          <Fieldset legend="Certifications">
+            <Stack gap="xs">
+              {CERTIFICATIONS.map(([field, label]) => (
+                <Checkbox
+                  key={field}
+                  label={label}
                   checked={form[field] as boolean}
-                  onChange={(e) => set(field, e.target.checked)}
+                  onChange={(e) => set(field, e.currentTarget.checked as DvCreatePayload[typeof field])}
                 />
-                <span>{label}</span>
-              </label>
-            ))}
-          </div>
-        </section>
+              ))}
+            </Stack>
+          </Fieldset>
 
-        <div className="form-actions">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => navigate('/dvs')}
-            disabled={submitting}
-          >
-            Cancel
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={submitting}>
-            {submitting ? <Spinner size="sm" /> : 'Create DV'}
-          </button>
-        </div>
-      </form>
-    </div>
+          <Group justify="flex-end">
+            <Button
+              type="button"
+              variant="default"
+              onClick={() => navigate('/dvs')}
+              disabled={submitting}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" loading={submitting}>
+              Create DV
+            </Button>
+          </Group>
+        </Stack>
+      </Paper>
+    </>
   )
 }

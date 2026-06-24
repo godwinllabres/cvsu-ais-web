@@ -100,6 +100,73 @@ export interface ObligationView {
   allotmentUnobligatedBalance: number
 }
 
+// ── Reports (COA registries) ──────────────────────────────────────────────────
+
+export type RegistryType = 'None' | 'Raod' | 'Rbud'
+
+export interface BudgetRegistryRow {
+  fundClusterCode: string
+  fundClusterName: string
+  registry: RegistryType
+  expenseClass: ExpenseClass
+  allotment: number
+  obligation: number
+  disbursement: number
+  unobligatedBalance: number
+  unpaidObligation: number
+}
+
+export interface BudgetRegistryTotals {
+  allotment: number
+  obligation: number
+  disbursement: number
+  unobligatedBalance: number
+  unpaidObligation: number
+}
+
+export interface BudgetRegistrySection {
+  registry: string
+  lines: BudgetRegistryRow[]
+  totals: BudgetRegistryTotals
+}
+
+export interface BudgetRegistryReport {
+  fiscalYear: number
+  raod: BudgetRegistrySection
+  rbud: BudgetRegistrySection
+}
+
+export interface AppropriationAllotmentRow {
+  fundClusterCode: string
+  fundClusterName: string
+  expenseClass: ExpenseClass
+  appropriation: number
+  allotment: number
+  unallottedBalance: number
+}
+
+export interface AppropriationAllotmentReport {
+  fiscalYear: number
+  lines: AppropriationAllotmentRow[]
+  totalAppropriation: number
+  totalAllotment: number
+  totalUnallotted: number
+}
+
+export interface TrialBalanceRow {
+  account: string
+  debit: number
+  credit: number
+}
+
+export interface TrialBalanceReport {
+  fiscalYear: number
+  lines: TrialBalanceRow[]
+  totalDebit: number
+  totalCredit: number
+  isBalanced: boolean
+}
+
 // ── Error model (RFC-7807) ────────────────────────────────────────────────────
 
 export interface ProblemDetails {

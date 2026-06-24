@@ -1,11 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { Group, Title, Button, Badge, Anchor, Text } from '@mantine/core'
+import { IconPlus } from '@tabler/icons-react'
+import {
+  MantineReactTable,
+  useMantineReactTable,
+  type MRT_ColumnDef,
+} from 'mantine-react-table'
 import { dvApi, ApiError } from '../lib/api'
-import { STATUS_LABELS, STATUS_CLASS } from '../lib/transitions'
+import { STATUS_LABELS, STATUS_COLOR } from '../lib/transitions'
 import type { DvStateView } from '../types/api'
 import { ErrorBanner } from '../components/ErrorBanner'
-import { Spinner } from '../components/Spinner'
-import '../styles/DvListPage.css'
 
 export function DvListPage() {
   const navigate = useNavigate()
@@ -16,63 +21,97 @@ export function DvListPage() {
   useEffect(() => {
     let cancelled = false
     setLoading(true)
-    dvApi.list()
-      .then((data) => { if (!cancelled) { setDvs(data); setLoading(false) } })
-      .catch((e: unknown) => { if (!cancelled) { setError(e as Error); setLoading(false) } })
-    return () => { cancelled = true }
+    dvApi
+      .list()
+      .then((data) => {
+        if (!cancelled) {
+          setDvs(data)
+          setLoading(false)
+        }
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) {
+          setError(e as Error)
+          setLoading(false)
+        }
+      })
+    return () => {
+      cancelled = true
+    }
   }, [])
 
+  const columns = useMemo<MRT_ColumnDef<DvStateView>[]>(
+    () => [
+      {
+        accessorKey: 'name',
+        header: 'DV No.',
+        Cell: ({ row }) => (
+          <Anchor
+            component={Link}
+            to={`/dvs/${encodeURIComponent(row.original.name)}`}
+            fw={500}
+          >
+            {row.original.name}
+          </Anchor>
+        ),
+      },
+      { accessorKey: 'fundCluster', header: 'Fund Cluster' },
+      { accessorKey: 'lifecycle', header: 'Lifecycle' },
+      {
+        accessorKey: 'status',
+        header: 'Status',
+        Cell: ({ row }) => {
+          const s = row.original.status
+          return (
+            <Badge color={STATUS_COLOR[s] ?? 'gray'} variant="light">
+              {STATUS_LABELS[s] ?? s}
+            </Badge>
+          )
+        },
+      },
+      {
+        accessorKey: 'approvedBy',
+        header: 'Approved By',
+        Cell: ({ cell }) =>
+          (cell.getValue<string | null>()) ?? <Text c="dimmed">—</Text>,
+      },
+      {
+        accessorKey: 'approvedForPaymentBy',
+        header: 'Approved for Payment By',
+        Cell: ({ cell }) =>
+          (cell.getValue<string | null>()) ?? <Text c="dimmed">—</Text>,
+      },
+    ],
+    [],
+  )
+
+  const table = useMantineReactTable({
+    columns,
+    data: dvs,
+    state: { isLoading: loading },
+    initialState: { density: 'xs' },
+    enableColumnActions: false,
+    mantinePaperProps: { withBorder: true, shadow: 'xs' },
+    mantineToolbarAlertBannerProps: error
+      ? { color: 'red', children: error.message }
+      : undefined,
+  })
+
   return (
-    <div className="page dv-list-page">
-      <div className="page-header">
-        <h1>Disbursement Vouchers</h1>
-        <button className="btn btn-primary" onClick={() => navigate('/dvs/new')}>
-          + New DV
-        </button>
-      </div>
+    <>
+      <Group justify="space-between" mb="md">
+        <Title order={2}>Disbursement Vouchers</Title>
+        <Button
+          leftSection={<IconPlus size={16} />}
+          onClick={() => navigate('/dvs/new')}
+        >
+          New DV
+        </Button>
+      </Group>
 
       <ErrorBanner error={error} onDismiss={() => setError(null)} />
 
-      {loading ? (
-        <div className="page-loading"><Spinner /></div>
-      ) : dvs.length === 0 ? (
-        <div className="page-empty">No disbursement vouchers found.</div>
-      ) : (
-        <div className="table-wrapper">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>DV No.</th>
-                <th>Fund Cluster</th>
-                <th>Lifecycle</th>
-                <th>Status</th>
-                <th>Approved By</th>
-                <th>Approved for Payment By</th>
-              </tr>
-            </thead>
-            <tbody>
-              {dvs.map((dv) => (
-                <tr key={dv.name}>
-                  <td>
-                    <Link to={`/dvs/${encodeURIComponent(dv.name)}`} className="table-link">
-                      {dv.name}
-                    </Link>
-                  </td>
-                  <td>{dv.fundCluster}</td>
-                  <td>{dv.lifecycle}</td>
-                  <td>
-                    <span className={`badge ${STATUS_CLASS[dv.status] ?? 'badge-draft'}`}>
-                      {STATUS_LABELS[dv.status] ?? dv.status}
-                    </span>
-                  </td>
-                  <td>{dv.approvedBy ?? '—'}</td>
-                  <td>{dv.approvedForPaymentBy ?? '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
+      <MantineReactTable table={table} />
+    </>
   )
 }

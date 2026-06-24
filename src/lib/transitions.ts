@@ -84,14 +84,15 @@ export const STATUS_LABELS: Record<DvWorkflowStatus, string> = {
   Rejected: 'Rejected',
 }
 
-export const STATUS_CLASS: Record<DvWorkflowStatus, string> = {
-  Draft: 'badge-draft',
-  IaAuditRequired: 'badge-ia',
-  Submitted: 'badge-submitted',
-  Approved: 'badge-approved',
-  ApprovedForPayment: 'badge-approved',
-  Posted: 'badge-posted',
-  Released: 'badge-released',
-  Closed: 'badge-closed',
-  Rejected: 'badge-rejected',
+// Mantine Badge color per workflow status.
+export const STATUS_COLOR: Record<DvWorkflowStatus, string> = {
+  Draft: 'gray',
+  IaAuditRequired: 'grape',
+  Submitted: 'blue',
+  Approved: 'teal',
+  ApprovedForPayment: 'teal',
+  Posted: 'indigo',
+  Released: 'green',
+  Closed: 'dark',
+  Rejected: 'red',
 }
