@@ -1,5 +1,4 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { useEffect } from 'react'
 import { AppShell, Container } from '@mantine/core'
 import { SessionProvider, useSession } from './context/SessionContext'
 import { setHeadersProvider } from './lib/api'
@@ -13,14 +12,16 @@ import { ReportsPage } from './pages/ReportsPage'
 function AppContent() {
   const { session } = useSession()
 
-  // Wire session headers into the fetch wrapper once, reactively whenever
-  // session changes.
-  useEffect(() => {
-    setHeadersProvider(() => ({
-      'X-User': session.user,
-      'X-Roles': session.roles.join(','),
-    }))
-  }, [session])
+  // Wire session headers into the fetch wrapper synchronously during render, NOT in
+  // an effect. A routed page's data-fetch effect runs before this parent's effects,
+  // so setting the provider in an effect leaves the first request on a cold page load
+  // unauthenticated (X-User/X-Roles missing → 401 "Unauthorized"). Setting it in the
+  // render body guarantees the provider reflects the current session before any child
+  // renders or fetches; the assignment is idempotent and always the latest session.
+  setHeadersProvider(() => ({
+    'X-User': session.user,
+    'X-Roles': session.roles.join(','),
+  }))
 
   return (
     <AppShell header={{ height: 64 }} padding="md">
